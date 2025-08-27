@@ -2,7 +2,7 @@
 
 #### Overview
 Build a PoC dashboard to monitor GitHub Actions pipeline executions with real-time metrics, basic alerting, and a simple UI. PoC runs locally first; later deployable to AWS. No implementation in this phase.
-
+s
 #### In-Scope (PoC)
 - GitHub Actions as the sole CI provider
 - Webhook-based ingestion (no polling)

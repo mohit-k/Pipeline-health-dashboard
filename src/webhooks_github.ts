@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import express from 'express';
 import crypto from 'crypto';
 import { query } from './db.js';
 
@@ -11,16 +12,16 @@ function verifySignature(secret: string, payload: string, signature256?: string)
   return crypto.timingSafeEqual(Buffer.from(digest), Buffer.from(signature256));
 }
 
-githubRouter.post('/webhooks/github', async (req, res) => {
+githubRouter.post('/webhooks/github', express.raw({ type: '*/*' }), async (req, res) => {
   const secret = process.env.GITHUB_WEBHOOK_SECRET || '';
   const sig = req.header('x-hub-signature-256') || req.header('X-Hub-Signature-256');
   const event = req.header('x-github-event') || req.header('X-GitHub-Event');
-  const raw = (req as any).rawBody || JSON.stringify(req.body);
+  const raw = (req as any).body?.toString?.() || '';
   if (!verifySignature(secret, raw, sig || undefined)) {
     return res.status(400).json({ error: 'Invalid signature' });
   }
   try {
-    const payload = JSON.parse(raw);
+    const payload = JSON.parse(raw || '{}');
     if (event === 'workflow_run') {
       await upsertWorkflowRun(payload);
     } else if (event === 'workflow_job') {

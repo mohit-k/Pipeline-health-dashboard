@@ -59,12 +59,12 @@ export async function ensureSchema() {
       create table if not exists metrics_rollup (
         id uuid primary key default gen_random_uuid(),
         pipeline_id uuid not null references pipeline(id) on delete cascade,
-        window text not null,
+        time_window text not null,
         bucket_start timestamptz not null,
         success_count integer not null default 0,
         failure_count integer not null default 0,
         avg_duration_sec integer,
-        unique(pipeline_id, window, bucket_start)
+        unique(pipeline_id, time_window, bucket_start)
       );
 
       create table if not exists alert_policy (
@@ -101,7 +101,7 @@ export async function ensureSchema() {
 
       create index if not exists idx_run_pipeline_status_ended on run(pipeline_id, status, ended_at desc);
       create index if not exists idx_run_pipeline_conclusion_ended on run(pipeline_id, conclusion, ended_at desc);
-      create index if not exists idx_rollup_pipeline_window_bucket on metrics_rollup(pipeline_id, window, bucket_start desc);
+      create index if not exists idx_rollup_pipeline_time_window_bucket on metrics_rollup(pipeline_id, time_window, bucket_start desc);
     `);
     await client.query('COMMIT');
   } catch (e) {

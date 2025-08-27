@@ -34,17 +34,7 @@ app.use(
   })
 );
 
-// capture raw body for webhook signature validation
-app.use((req: any, _res, next) => {
-  let data = '';
-  req.setEncoding('utf8');
-  req.on('data', (chunk: string) => (data += chunk));
-  req.on('end', () => {
-    (req as any).rawBody = data || '';
-    try { req.body = data ? JSON.parse(data) : {}; } catch { req.body = {}; }
-    next();
-  });
-});
+// Note: raw body for webhooks is handled at the route level
 
 // Health endpoints
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
@@ -73,17 +63,27 @@ const __dirname = path.dirname(__filename);
 app.use(express.static(path.join(__dirname, 'ui')));
 
 const port = Number(process.env.PORT || 3000);
-ensureSchema()
-  .then(() => {
-    app.listen(port, () => {
+
+async function startWithRetry(attempts = 30, delayMs = 2000) {
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      await ensureSchema();
+      app.listen(port, () => {
+        // eslint-disable-next-line no-console
+        console.log(`Server listening on http://0.0.0.0:${port}`);
+      });
+      return;
+    } catch (e) {
       // eslint-disable-next-line no-console
-      console.log(`Server listening on http://0.0.0.0:${port}`);
-    });
-  })
-  .catch((e) => {
-    // eslint-disable-next-line no-console
-    console.error('Failed to init schema', e);
-    process.exit(1);
-  });
+      console.error(`Startup attempt ${i} failed, retrying in ${delayMs}ms`, e);
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  // eslint-disable-next-line no-console
+  console.error('Failed to initialize after retries');
+  process.exit(1);
+}
+
+startWithRetry();
 
 

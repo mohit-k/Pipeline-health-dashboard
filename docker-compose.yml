@@ -15,7 +15,7 @@ services:
       - "3000:3000"
     depends_on:
       - db
-    command: sh -c "npm run build && node dist/server.js"
+    command: sh -c "node dist/server.js"
   db:
     image: postgres:16
     environment:
