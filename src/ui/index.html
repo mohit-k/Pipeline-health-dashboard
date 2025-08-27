@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CI/CD Health Dashboard</title>
+    <style>
+      body { font-family: -apple-system, system-ui, Segoe UI, Roboto, sans-serif; margin: 24px; }
+      .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+      .row { display: flex; gap: 16px; flex-wrap: wrap; }
+      .kpi { flex: 1 1 200px; background: #f9fafb; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { border-bottom: 1px solid #eee; text-align: left; padding: 8px; }
+      .muted { color: #666; }
+      .ok { color: #16a34a; }
+      .bad { color: #dc2626; }
+    </style>
+  </head>
+  <body>
+    <h2>CI/CD Health Dashboard</h2>
+    <div class="card">
+      <form id="loginForm">
+        <strong>Login</strong>
+        <div>
+          <input id="username" placeholder="username" />
+          <input id="password" placeholder="password" type="password" />
+          <button type="submit">Login</button>
+          <span id="loginStatus" class="muted"></span>
+        </div>
+      </form>
+    </div>
+    <div class="row">
+      <div class="card kpi"><div>Success rate (24h)</div><div id="kpiSuccess" class="ok">-</div></div>
+      <div class="card kpi"><div>Avg duration (s, 24h)</div><div id="kpiDuration">-</div></div>
+      <div class="card kpi"><div>Total pipelines</div><div id="kpiPipelines">-</div></div>
+      <div class="card kpi"><div>Failing now</div><div id="kpiFailing" class="bad">-</div></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>Pipelines</strong>
+        <span class="muted" id="pipelinesCount"></span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Repo</th><th>Pipeline</th><th>Last status</th><th>Last finished</th></tr>
+        </thead>
+        <tbody id="pipelinesBody"></tbody>
+      </table>
+    </div>
+
+    <script>
+      async function login(username, password) {
+        const res = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }) });
+        if (!res.ok) throw new Error('Login failed');
+        return res.json();
+      }
+      async function fetchOverview() {
+        const res = await fetch('/api/metrics/overview');
+        if (!res.ok) throw new Error('Auth required');
+        return res.json();
+      }
+      async function fetchPipelines() {
+        const res = await fetch('/api/pipelines');
+        if (!res.ok) throw new Error('Auth required');
+        return res.json();
+      }
+      const form = document.getElementById('loginForm');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        document.getElementById('loginStatus').textContent = '...';
+        try {
+          await login(document.getElementById('username').value, document.getElementById('password').value);
+          document.getElementById('loginStatus').textContent = 'Logged in';
+          await refresh();
+        } catch (e) {
+          document.getElementById('loginStatus').textContent = 'Login failed';
+        }
+      });
+      function fmtPct(x){ return (Number(x||0)*100).toFixed(1)+'%'; }
+      function fmtDate(x){ return x ? new Date(x).toLocaleString() : '-'; }
+      async function refresh(){
+        try {
+          const [ov, pl] = await Promise.all([fetchOverview(), fetchPipelines()]);
+          document.getElementById('kpiSuccess').textContent = fmtPct(ov.successRate);
+          document.getElementById('kpiDuration').textContent = Number(ov.avgDurationSec||0).toFixed(0);
+          document.getElementById('kpiPipelines').textContent = ov.totalPipelines;
+          document.getElementById('kpiFailing').textContent = ov.failingNow;
+          const body = document.getElementById('pipelinesBody');
+          body.innerHTML = '';
+          (pl.items||[]).forEach(it => {
+            const tr = document.createElement('tr');
+            const status = it.lastRun?.conclusion || it.lastRun?.status || '-';
+            tr.innerHTML = `<td>${it.repo||'-'}</td><td><a href="/pipeline.html?id=${it.id}">${it.name}</a></td><td>${status}</td><td>${fmtDate(it.lastRun?.endedAt)}</td>`;
+            body.appendChild(tr);
+          });
+          document.getElementById('pipelinesCount').textContent = `${(pl.items||[]).length} items`;
+        } catch (e) {
+          // not logged in yet
+        }
+      }
+      refresh();
+      setInterval(refresh, 10000);
+    </script>
+  </body>
+</html>
+
+
