@@ -112,4 +112,17 @@ export async function ensureSchema() {
   }
 }
 
+export async function seedAdminUser() {
+  const username = process.env.SEED_ADMIN_USERNAME;
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!username || !password) return;
+  // dynamic import to avoid top-level dependency in schema
+  const { default: bcrypt } = await import('bcryptjs');
+  const hash = bcrypt.hashSync(password, 10);
+  await pool.query(
+    'insert into "user" (username, password_hash) values ($1, $2) on conflict (username) do nothing',
+    [username, hash]
+  );
+}
+
 

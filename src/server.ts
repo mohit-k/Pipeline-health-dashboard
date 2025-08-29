@@ -6,7 +6,7 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import { json, urlencoded } from 'express';
 import { pool } from './db.js';
-import { ensureSchema } from './schema.js';
+import { ensureSchema, seedAdminUser } from './schema.js';
 import { authRouter } from './auth.js';
 import { apiRouter } from './api.js';
 import { githubRouter } from './webhooks_github.js';
@@ -47,9 +47,11 @@ app.get('/api/ready', async (_req, res) => {
   }
 });
 
-// Basic root
+// Basic root serves UI
 app.get('/', (_req, res) => {
-  res.type('text/plain').send('CI/CD Health Dashboard API');
+  const __filename = fileURLToPath(import.meta.url);
+  const __dirname = path.dirname(__filename);
+  res.sendFile(path.join(__dirname, 'ui', 'index.html'));
 });
 
 // Routers
@@ -68,6 +70,7 @@ async function startWithRetry(attempts = 30, delayMs = 2000) {
   for (let i = 1; i <= attempts; i++) {
     try {
       await ensureSchema();
+      await seedAdminUser();
       app.listen(port, () => {
         // eslint-disable-next-line no-console
         console.log(`Server listening on http://0.0.0.0:${port}`);

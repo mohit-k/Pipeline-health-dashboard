@@ -5,6 +5,7 @@ RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
+RUN mkdir -p dist/ui && cp -r src/ui/* dist/ui/
 
 FROM node:20-alpine
 WORKDIR /app

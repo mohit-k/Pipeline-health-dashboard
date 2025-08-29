@@ -6,6 +6,8 @@ services:
       - NODE_ENV=development
       - DATABASE_URL=postgres://postgres:postgres@db:5432/dashboard
       - SESSION_SECRET=replace_me
+      - SEED_ADMIN_USERNAME=admin
+      - SEED_ADMIN_PASSWORD=admin123
       - CORS_ORIGIN=http://localhost:3000
       - GITHUB_WEBHOOK_SECRET=replace_me
       - SLACK_WEBHOOK_URL=
