@@ -37,7 +37,7 @@ apiRouter.get('/pipelines/:id/runs', requireAuth, async (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 20, 100);
   const runs = await query(
     `select id, status, conclusion, branch, sha, actor, started_at as "startedAt", ended_at as "endedAt", duration_sec as "durationSec"
-     from run where pipeline_id = $1 order by ended_at desc nulls last limit $2`,
+     from run where pipeline_id = $1 order by coalesce(ended_at, started_at) desc nulls last limit $2`,
     [id, limit]
   );
   res.json({ items: runs.rows, nextCursor: null });
@@ -64,9 +64,11 @@ apiRouter.get('/metrics/overview', requireAuth, async (_req, res) => {
      where r.ended_at = (select max(ended_at) from run r2 where r2.pipeline_id = p.id)
        and r.conclusion = 'failure'`
   );
+  const successRate = Number((stats.rows[0] as any)?.successrate ?? (stats.rows[0] as any)?.successRate ?? 0);
+  const avgDurationSec = Number((stats.rows[0] as any)?.avgdurationsec ?? (stats.rows[0] as any)?.avgDurationSec ?? 0);
   res.json({
-    successRate: Number(stats.rows[0]?.successrate || 0),
-    avgDurationSec: Number(stats.rows[0]?.avgdurationsec || 0),
+    successRate,
+    avgDurationSec,
     totalPipelines: totalPipelines.rows[0].c,
     failingNow: failingNow.rows[0].c
   });

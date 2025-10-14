@@ -4,7 +4,6 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
-import { json, urlencoded } from 'express';
 import { pool } from './db.js';
 import { ensureSchema, seedAdminUser } from './schema.js';
 import { authRouter } from './auth.js';
@@ -20,8 +19,10 @@ const app = express();
 app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') || true, credentials: true }));
 app.use(cookieParser());
-app.use(urlencoded({ extended: true }));
-app.use(json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true }));
+// For GitHub webhook, capture raw body BEFORE JSON parser
+app.use('/api/webhooks/github', express.raw({ type: '*/*' }));
+app.use(express.json({ limit: '2mb' }));
 
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev_secret_change_me';
 app.use(

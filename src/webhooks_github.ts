@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import express from 'express';
 import crypto from 'crypto';
 import { query } from './db.js';
 
@@ -12,12 +11,18 @@ function verifySignature(secret: string, payload: string, signature256?: string)
   return crypto.timingSafeEqual(Buffer.from(digest), Buffer.from(signature256));
 }
 
-githubRouter.post('/webhooks/github', express.raw({ type: '*/*' }), async (req, res) => {
+githubRouter.post('/webhooks/github', async (req, res) => {
   const secret = process.env.GITHUB_WEBHOOK_SECRET || '';
   const sig = req.header('x-hub-signature-256') || req.header('X-Hub-Signature-256');
   const event = req.header('x-github-event') || req.header('X-GitHub-Event');
-  const raw = (req as any).body?.toString?.() || '';
+  const rawBody = (req as any).body as Buffer;
+  const raw = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : JSON.stringify(req.body || {});
+  if (event === 'ping') {
+    return res.status(200).json({ ok: true });
+  }
   if (!verifySignature(secret, raw, sig || undefined)) {
+    // eslint-disable-next-line no-console
+    console.error('Webhook signature verification failed');
     return res.status(400).json({ error: 'Invalid signature' });
   }
   try {
@@ -27,8 +32,12 @@ githubRouter.post('/webhooks/github', express.raw({ type: '*/*' }), async (req, 
     } else if (event === 'workflow_job') {
       await upsertWorkflowJob(payload);
     }
+    // eslint-disable-next-line no-console
+    console.log('Webhook accepted', { event });
     res.status(202).json({ queued: true });
   } catch (e) {
+    // eslint-disable-next-line no-console
+    console.error('Webhook processing failed', e);
     res.status(500).json({ error: 'Webhook processing failed' });
   }
 });
@@ -36,6 +45,7 @@ githubRouter.post('/webhooks/github', express.raw({ type: '*/*' }), async (req, 
 async function upsertWorkflowRun(p: any) {
   const repo = p.repository; // {owner, name}
   const run = p.workflow_run;
+  if (!repo || !run) return;
   const owner = repo.owner.login;
   const name = repo.name;
   const pipelineName = run.name || run.display_title || 'workflow';
